@@ -60,3 +60,16 @@ export function daypartOf(instant: Date): Daypart {
   if (hour >= 20 && hour < 23) return "prime";
   return "late";
 }
+
+/** The calendar date `days` after `localDate` (YYYY-MM-DD); negative goes back. */
+export function addDays(localDate: string, days: number): string {
+  const date = new Date(`${localDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** The Monday of the week that `localDate` falls in. */
+export function mondayOf(localDate: string): string {
+  const weekday = new Date(`${localDate}T00:00:00Z`).getUTCDay(); // 0 is Sunday
+  return addDays(localDate, -((weekday + 6) % 7));
+}

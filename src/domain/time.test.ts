@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daypartOf, instantAt, localDateOf } from "./time";
+import { addDays, daypartOf, instantAt, localDateOf, mondayOf } from "./time";
 
 // Berlin is UTC+1 in winter and UTC+2 in summer.
 const winter = (time: string) => new Date(`2026-03-11T${time}+01:00`);
@@ -56,5 +56,22 @@ describe("instantAt", () => {
     expect(instantAt("2026-03-29", 6 * 60).toISOString()).toBe(
       "2026-03-29T04:00:00.000Z",
     );
+  });
+});
+
+describe("addDays", () => {
+  it("crosses month ends and goes back", () => {
+    expect(addDays("2026-02-27", 3)).toBe("2026-03-02");
+    expect(addDays("2026-03-02", -1)).toBe("2026-03-01");
+  });
+});
+
+describe("mondayOf", () => {
+  it.each([
+    ["2026-03-09", "2026-03-09"], // Monday
+    ["2026-03-11", "2026-03-09"], // Wednesday
+    ["2026-03-15", "2026-03-09"], // Sunday
+  ])("%s is in the week of %s", (date, monday) => {
+    expect(mondayOf(date)).toBe(monday);
   });
 });

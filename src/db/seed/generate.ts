@@ -1,5 +1,5 @@
 import { REFERENCE_NOW } from "@/domain/clock";
-import { daypartOf, instantAt } from "@/domain/time";
+import { addDays, daypartOf, instantAt } from "@/domain/time";
 import type { Genre } from "@/domain/vocabulary";
 import type {
   adBreaks,
@@ -54,12 +54,6 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
     [result[i], result[j]] = [result[j]!, result[i]!];
   }
   return result;
-}
-
-function addDays(localDate: string, days: number): string {
-  const date = new Date(`${localDate}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
 }
 
 function minutesOf(clock: string): number {
@@ -206,9 +200,7 @@ export function generateSeed(seed = 2026): SeedData {
           if (info.startsAt < REFERENCE_NOW) {
             data.deliveries.push({
               bookingId,
-              impressions: Math.round(
-                info.expectedImpressions * (0.85 + random() * 0.3),
-              ),
+              impressions: Math.round(info.expectedImpressions * (0.85 + random() * 0.3)),
               recordedAt: new Date(info.startsAt.getTime() + 60 * 60_000),
             });
           }
