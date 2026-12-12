@@ -15,9 +15,9 @@ approves every one of them before anything is written.
 | --- | --- |
 | Next.js 16 (App Router), strict TypeScript, CI (lint, typecheck, test, build) | Done |
 | PostgreSQL in Docker, Drizzle client, validated environment | Done |
-| Schema and deterministic seed script | Next |
+| Schema, migration and deterministic seed script | Done |
 | Domain rules (capacity, flight dates, targeting) with unit tests | Next |
-| Schedule grid per channel with fill level per break | Planned |
+| Schedule grid per channel with fill level per break | Next |
 | Drag and drop of a booking between breaks, with rollback on error | Planned |
 | Campaign list with pacing status | Planned |
 | Agent with read tools and a "How I got this" trace | Planned |
@@ -32,7 +32,7 @@ Needs Node 24, pnpm and Docker.
 ```bash
 cp .env.example .env
 pnpm install
-pnpm db:up      # Postgres 17 on localhost:5433
+pnpm db:setup   # start Postgres 17 on localhost:5433, migrate, seed
 pnpm dev        # http://localhost:3000
 ```
 
@@ -71,6 +71,47 @@ missing or wrong `DATABASE_URL` fails at start with a message that names the var
 
 **Postgres on port 5433.** So the container does not collide with a Postgres that is already
 running on the default port.
+
+**A fixed "now".** `src/domain/clock.ts` pins the demo to Wednesday 11 March 2026, 12:00 in
+Berlin, and the dataset is seeded around it. Pacing and "this week" therefore give the same answer
+whenever the project is run, and the tests are deterministic. A production system would read the
+real clock in that one place.
+
+## Data model
+
+```
+channels ─< programmes ─< ad_breaks ─< bookings >─ line_items >─ campaigns >─ advertisers
+                                          │            │
+                                     deliveries   line_item_channels >─ channels
+audit_log ─> bookings
+```
+
+The schema is in [`src/db/schema.ts`](src/db/schema.ts) and the SQL it produces in
+[`drizzle/`](drizzle/).
+
+- **Plan and measurement are separate tables.** A booking is a plan: a spot of some seconds in a
+  break. A delivery is a measurement: the impressions that spot got once the break aired.
+- **Capacity is checked in the domain layer, not by a trigger.** "The seconds booked in a break
+  must not exceed its capacity" is a rule across rows. It lives in one function that drag and drop
+  and the agent both call, inside the transaction that writes, so both get the same typed error.
+  Rules about a single row (positive seconds, flight end after flight start, budget not negative)
+  are `CHECK` constraints.
+- **Daypart is derived, not stored.** It follows from the break's start time in the broadcaster's
+  zone (Europe/Berlin). Storing it too would allow the two to disagree.
+- **Instants are `timestamptz`, flight dates are `date`.** A break starts at an instant. A flight
+  runs over calendar days in the broadcaster's zone, both ends inclusive.
+- **Targeting is contextual.** Genres and dayparts are enum arrays on the line item; channels are
+  a join table so the foreign key holds. Empty means "no restriction".
+- **Money is integer cents.**
+
+## Synthetic data
+
+`pnpm db:seed` replaces the database content with a generated dataset: 3 channels, 21 days of
+schedule, 12 campaigns. The generator ([`src/db/seed/generate.ts`](src/db/seed/generate.ts)) is a
+pure function with a seeded random generator, so it always produces the same rows, and its tests
+check the dataset against the business rules (no break over capacity, bookings inside flight and
+targeting, no overlapping programmes). Some campaigns are deliberately booked too thin or too
+heavy, so there is something to find.
 
 More decisions (Server Components and client components, schema design, tool design) are written
 down here as the parts they belong to are built.
