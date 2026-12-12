@@ -9,6 +9,8 @@ const partsFormat = new Intl.DateTimeFormat("en-CA", {
   month: "2-digit",
   day: "2-digit",
   hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
   hourCycle: "h23",
 });
 
@@ -19,7 +21,25 @@ function localParts(instant: Date) {
   return {
     date: `${parts.year}-${parts.month}-${parts.day}`,
     hour: Number(parts.hour),
+    // The same wall-clock reading, taken as if it were UTC.
+    asUtc: Date.parse(
+      `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}Z`,
+    ),
   };
+}
+
+/**
+ * The instant at which the broadcaster's clocks show `localDate` plus
+ * `minutes` after midnight. Handles the UTC offset, including daylight saving.
+ */
+export function instantAt(localDate: string, minutes: number): Date {
+  const wanted = Date.parse(`${localDate}T00:00:00Z`) + minutes * 60_000;
+  let guess = wanted;
+  // Two rounds are enough: the second corrects a guess that crossed a DST change.
+  for (let round = 0; round < 2; round++) {
+    guess -= localParts(new Date(guess)).asUtc - wanted;
+  }
+  return new Date(guess);
 }
 
 /** Calendar date (YYYY-MM-DD) of an instant in the broadcaster's zone. */

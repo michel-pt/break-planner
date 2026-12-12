@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daypartOf, localDateOf } from "./time";
+import { daypartOf, instantAt, localDateOf } from "./time";
 
 // Berlin is UTC+1 in winter and UTC+2 in summer.
 const winter = (time: string) => new Date(`2026-03-11T${time}+01:00`);
@@ -35,5 +35,26 @@ describe("localDateOf", () => {
   it("gives the Berlin calendar date", () => {
     // 23:30 UTC on the 11th is already the 12th in Berlin.
     expect(localDateOf(new Date("2026-03-11T23:30:00Z"))).toBe("2026-03-12");
+  });
+});
+
+describe("instantAt", () => {
+  it("converts Berlin winter time", () => {
+    expect(instantAt("2026-03-11", 20 * 60 + 15).toISOString()).toBe(
+      "2026-03-11T19:15:00.000Z",
+    );
+  });
+
+  it("converts Berlin summer time", () => {
+    expect(instantAt("2026-07-01", 20 * 60 + 15).toISOString()).toBe(
+      "2026-07-01T18:15:00.000Z",
+    );
+  });
+
+  it("is correct on the day the clocks change", () => {
+    // 29 March 2026: clocks jump from 02:00 to 03:00, so 06:00 is already UTC+2.
+    expect(instantAt("2026-03-29", 6 * 60).toISOString()).toBe(
+      "2026-03-29T04:00:00.000Z",
+    );
   });
 });
