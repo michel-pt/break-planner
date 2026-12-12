@@ -20,7 +20,7 @@ approves every one of them before anything is written.
 | Next.js 16 (App Router), strict TypeScript, CI (lint, typecheck, test, build) | Done |
 | PostgreSQL in Docker, Drizzle client, validated environment | Done |
 | Schema, migration and deterministic seed tested against the business rules | Done |
-| Domain rules (capacity, flight dates, budget, targeting) with unit tests | Next up |
+| Domain rules (capacity, flight dates, targeting, booking state) with unit tests | Done |
 | Schedule grid per channel with fill level per break | Planned |
 | Drag and drop of a booking between breaks, with rollback on error | Planned |
 | Campaign list with pacing status | Planned |
@@ -75,6 +75,9 @@ The agent sits on top of the same data and the same rules:
 - **Capacity checked in the domain layer, not by a database trigger.** It is a rule across rows
   that drag and drop and the agent must both hit and get the same typed error back; one tested
   function inside the writing transaction does that. Single-row rules are `CHECK` constraints.
+- **Booking rules are one pure function.** `checkBooking` in `src/domain/rules.ts` takes the
+  rows and returns every violation with a code and a readable message, so drag and drop and the
+  agent refuse the same moves and can both say why. Every seeded booking is tested against it.
 - **Postgres on port 5433.** So the container does not collide with a Postgres already running on
   the default port.
 
@@ -124,8 +127,9 @@ profiles and no cookies anywhere in the model.
 
 ## Out of scope
 
-Authentication, real ad serving, VAST / OpenRTB, real advertiser data and multi-tenancy. A
-production system would need all of them; this demo deliberately leaves them out.
+Authentication, pricing and budget enforcement, real ad serving, VAST / OpenRTB, real advertiser
+data and multi-tenancy. A production system would need all of them; this demo deliberately leaves
+them out.
 
 ## How AI was used to build this
 
