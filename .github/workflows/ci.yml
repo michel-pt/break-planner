@@ -8,8 +8,20 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    env:
-      DATABASE_URL: postgres://break_planner:break_planner@localhost:5433/break_planner
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: break_planner
+          POSTGRES_PASSWORD: break_planner
+          POSTGRES_DB: break_planner
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U break_planner -d break_planner"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -17,7 +29,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      # The same steps as the README, so CI also checks that they work.
+      - run: cp .env.example .env
       - run: pnpm install --frozen-lockfile
+      - run: pnpm db:migrate
+      - run: pnpm db:seed
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
