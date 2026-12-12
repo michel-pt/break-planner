@@ -9,25 +9,26 @@ approves every one of them before anything is written.
 
 > **Status: in progress.** I am building this in the open as a portfolio project for a job
 > application, one small commit at a time. The table below says what works today; anything not
-> marked done does not exist yet. The app currently shows a placeholder page: the foundation
-> (database, schema, seed, CI) is in place and the UI comes next. All data is synthetic: no real
-> broadcaster, advertiser or brand appears in it.
+> marked done does not exist yet. All data is synthetic: no real broadcaster, advertiser or brand
+> appears in it.
 
 ## Status
 
 | Area | State |
 | --- | --- |
-| Next.js 16 (App Router), strict TypeScript, CI (lint, typecheck, test, build) | Done |
+| Next.js 16 (App Router), strict TypeScript, CI (lint, typecheck, test, migrate, seed, build) | Done |
 | PostgreSQL in Docker, Drizzle client, validated environment | Done |
 | Schema, migration and deterministic seed tested against the business rules | Done |
 | Domain rules (capacity, flight dates, targeting, booking state) with unit tests | Done |
-| Schedule grid per channel with fill level per break | Planned |
+| Schedule grid per channel (day and week) with fill level per break | Done |
 | Drag and drop of a booking between breaks, with rollback on error | Planned |
 | Campaign list with pacing status | Planned |
 | Agent with read tools and a "How I got this" trace | Planned |
 | Agent proposals with diff, human approval, one transaction, audit log | Planned |
 | Number check on agent answers (verified / unverified badge) | Planned |
 | Eval script against a real model, results table in this README | Planned |
+
+![The week view of the schedule grid: every break of one channel with its fill level](docs/schedule-week.png)
 
 ## Run it
 
@@ -78,6 +79,9 @@ The agent sits on top of the same data and the same rules:
 - **Booking rules are one pure function.** `checkBooking` in `src/domain/rules.ts` takes the
   rows and returns every violation with a code and a readable message, so drag and drop and the
   agent refuse the same moves and can both say why. Every seeded booking is tested against it.
+- **The grid is Server Components with the state in the URL.** Channel, view and date are
+  search parameters, so every view can be linked and the page needs no client JavaScript yet. The
+  data streams in behind a `<Suspense>` skeleton.
 - **Postgres on port 5433.** So the container does not collide with a Postgres already running on
   the default port.
 
