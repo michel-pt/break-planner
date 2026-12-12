@@ -1,36 +1,92 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Break Planner
 
-## Getting Started
+An operator tool for a fictional broadcaster, "Kanal Nord", to plan and monitor ad breaks across
+its TV schedule. An ad-ops manager matches advertiser campaigns to ad breaks, watches delivery
+pacing and fixes problems. An AI agent helps analyse the data and **proposes** changes; a human
+approves every one of them before anything is written.
 
-First, run the development server:
+> **Status: in progress.** This is a demo project that is being built in public. The checklist
+> below says what works today. Everything in the dataset is synthetic: no real broadcaster,
+> advertiser or brand appears in it.
+
+## Status
+
+| Area | State |
+| --- | --- |
+| Next.js 16 (App Router), strict TypeScript, CI (lint, typecheck, test, build) | Done |
+| PostgreSQL in Docker, Drizzle client, validated environment | Done |
+| Schema and deterministic seed script | Next |
+| Domain rules (capacity, flight dates, targeting) with unit tests | Next |
+| Schedule grid per channel with fill level per break | Planned |
+| Drag and drop of a booking between breaks, with rollback on error | Planned |
+| Campaign list with pacing status | Planned |
+| Agent with read tools and a "How I got this" trace | Planned |
+| Agent proposals with diff, human approval, one transaction, audit log | Planned |
+| Number check on agent answers (verified / unverified badge) | Planned |
+| Eval script against a real model, results table in this README | Planned |
+
+## Run it
+
+Needs Node 24, pnpm and Docker.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env
+pnpm install
+pnpm db:up      # Postgres 17 on localhost:5433
+pnpm dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Checks:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+pnpm check      # lint, typecheck, tests
+pnpm build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## The idea
 
-## Learn More
+The person using this is an ad-ops manager. Their day is a loop: look at the schedule, see which
+breaks are full or empty, see which campaigns are behind, move bookings to fix it. The standard UI
+covers that loop completely and works with no AI at all.
 
-To learn more about Next.js, take a look at the following resources:
+The agent sits on top of the same data and the same rules:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- It answers questions ("Which campaigns are under-delivering this week?") only from tool calls
+  against the database, and shows which calls it made.
+- It never writes. To change something it creates a proposal with a before/after diff. Only an
+  approved proposal runs, in one transaction, with an audit log entry.
+- A proposal from the agent and a drag-and-drop move by a person go through the same validation.
+  There is one domain layer, not two.
+- Numbers in an answer are checked against the tool outputs and marked verified or unverified.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Decisions so far
 
-## Deploy on Vercel
+**Drizzle, not Prisma.** The schema is plain TypeScript that reads close to the SQL it produces,
+migrations are SQL files a reviewer can read, and there is no generated client to keep in sync in
+CI. The data model is part of what this project shows, so it should be visible, not hidden behind
+a schema language.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**Environment parsed once with zod.** `src/env.ts` validates the environment at the edge. A
+missing or wrong `DATABASE_URL` fails at start with a message that names the variable.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**Postgres on port 5433.** So the container does not collide with a Postgres that is already
+running on the default port.
+
+More decisions (Server Components and client components, schema design, tool design) are written
+down here as the parts they belong to are built.
+
+## Privacy
+
+Targeting is contextual only: channel, genre, daypart, programme. There is no user-level data, no
+profiles and no cookies anywhere in the model.
+
+## Out of scope
+
+Authentication, real ad serving, VAST / OpenRTB, real advertiser data and multi-tenancy. A
+production system would need all of them; this demo deliberately leaves them out.
+
+## How AI was used to build this
+
+The project is built with a coding agent (Claude Code). This section will describe, once the
+project is further along, what the agent wrote, what was reviewed and changed by hand, and where
+the agent was wrong.
