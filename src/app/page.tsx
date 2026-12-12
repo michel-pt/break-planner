@@ -1,12 +1,18 @@
-export default function Home() {
+import { Suspense } from "react";
+import { Schedule, ScheduleSkeleton } from "./_schedule/schedule";
+
+export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-4 px-6 py-24">
-      <p className="font-mono text-sm text-zinc-500">Kanal Nord · synthetic data</p>
-      <h1 className="text-3xl font-semibold tracking-tight">Break Planner</h1>
-      <p className="text-zinc-600 dark:text-zinc-400">
-        An operator tool for planning and monitoring ad breaks across a TV
-        schedule. The schedule grid is the next thing to land here.
-      </p>
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
+      <header className="space-y-1">
+        <p className="font-mono text-xs break-words text-zinc-500">
+          Kanal Nord · synthetic data · now is Wed 11 March 2026, 12:00 Berlin time
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">Ad breaks</h1>
+      </header>
+      <Suspense fallback={<ScheduleSkeleton />}>
+        <Schedule searchParams={searchParams} />
+      </Suspense>
     </main>
   );
 }
