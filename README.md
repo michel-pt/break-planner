@@ -1,13 +1,17 @@
 # Break Planner
 
+[![CI](https://github.com/michel-pt/break-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/michel-pt/break-planner/actions/workflows/ci.yml)
+
 An operator tool for a fictional broadcaster, "Kanal Nord", to plan and monitor ad breaks across
 its TV schedule. An ad-ops manager matches advertiser campaigns to ad breaks, watches delivery
 pacing and fixes problems. An AI agent helps analyse the data and **proposes** changes; a human
 approves every one of them before anything is written.
 
-> **Status: in progress.** This is a demo project that is being built in public. The checklist
-> below says what works today. Everything in the dataset is synthetic: no real broadcaster,
-> advertiser or brand appears in it.
+> **Status: in progress.** I am building this in the open as a portfolio project for a job
+> application, one small commit at a time. The table below says what works today; anything not
+> marked done does not exist yet. The app currently shows a placeholder page: the foundation
+> (database, schema, seed, CI) is in place and the UI comes next. All data is synthetic: no real
+> broadcaster, advertiser or brand appears in it.
 
 ## Status
 
@@ -15,9 +19,9 @@ approves every one of them before anything is written.
 | --- | --- |
 | Next.js 16 (App Router), strict TypeScript, CI (lint, typecheck, test, build) | Done |
 | PostgreSQL in Docker, Drizzle client, validated environment | Done |
-| Schema, migration and deterministic seed script | Done |
-| Domain rules (capacity, flight dates, targeting) with unit tests | Next |
-| Schedule grid per channel with fill level per break | Next |
+| Schema, migration and deterministic seed tested against the business rules | Done |
+| Domain rules (capacity, flight dates, budget, targeting) with unit tests | Next up |
+| Schedule grid per channel with fill level per break | Planned |
 | Drag and drop of a booking between breaks, with rollback on error | Planned |
 | Campaign list with pacing status | Planned |
 | Agent with read tools and a "How I got this" trace | Planned |
@@ -61,21 +65,18 @@ The agent sits on top of the same data and the same rules:
 
 ## Decisions so far
 
-**Drizzle, not Prisma.** The schema is plain TypeScript that reads close to the SQL it produces,
-migrations are SQL files a reviewer can read, and there is no generated client to keep in sync in
-CI. The data model is part of what this project shows, so it should be visible, not hidden behind
-a schema language.
-
-**Environment parsed once with zod.** `src/env.ts` validates the environment at the edge. A
-missing or wrong `DATABASE_URL` fails at start with a message that names the variable.
-
-**Postgres on port 5433.** So the container does not collide with a Postgres that is already
-running on the default port.
-
-**A fixed "now".** `src/domain/clock.ts` pins the demo to Wednesday 11 March 2026, 12:00 in
-Berlin, and the dataset is seeded around it. Pacing and "this week" therefore give the same answer
-whenever the project is run, and the tests are deterministic. A production system would read the
-real clock in that one place.
+- **Drizzle, not Prisma.** The schema is plain TypeScript close to the SQL it produces, and the
+  migrations are SQL files a reviewer can read, with no generated client to keep in sync.
+- **Environment validated once with zod.** `src/env.ts` fails at start with a message that names
+  the missing or wrong variable, instead of failing later at the first query.
+- **A fixed "now".** `src/domain/clock.ts` pins the demo to Wednesday 11 March 2026, 12:00 in
+  Berlin, and the data is seeded around it, so pacing, "this week" and every test give the same
+  answer on any day. A production system would read the real clock in that one place.
+- **Capacity checked in the domain layer, not by a database trigger.** It is a rule across rows
+  that drag and drop and the agent must both hit and get the same typed error back; one tested
+  function inside the writing transaction does that. Single-row rules are `CHECK` constraints.
+- **Postgres on port 5433.** So the container does not collide with a Postgres already running on
+  the default port.
 
 ## Data model
 
