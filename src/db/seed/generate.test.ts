@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { REFERENCE_NOW } from "@/domain/clock";
-import { daypartOf, localDateOf } from "@/domain/time";
+import { checkBooking } from "@/domain/rules";
 import { generateSeed } from "./generate";
 
 const data = generateSeed();
@@ -41,30 +41,19 @@ describe("generateSeed", () => {
     }
   });
 
-  it("never books a break over its capacity", () => {
-    const booked = new Map<number, number>();
+  it("has a delivery for exactly the bookings whose break has aired", () => {
+    const delivered = new Set(data.deliveries.map((delivery) => delivery.bookingId));
     for (const booking of data.bookings) {
-      booked.set(booking.breakId, (booked.get(booking.breakId) ?? 0) + booking.seconds);
-    }
-    for (const [breakId, seconds] of booked) {
-      expect(seconds).toBeLessThanOrEqual(breaks.get(breakId)!.capacitySeconds);
+      const aired = breaks.get(booking.breakId)!.startsAt < REFERENCE_NOW;
+      expect(delivered.has(booking.id)).toBe(aired);
     }
   });
 
-  it("books a line item at most once per break", () => {
-    const keys = data.bookings.map((b) => `${b.lineItemId}:${b.breakId}`);
-    expect(new Set(keys).size).toBe(keys.length);
-  });
-
-  it("keeps every booking inside the campaign flight", () => {
-    for (const booking of data.bookings) {
-      const campaign = campaigns.get(lineItems.get(booking.lineItemId)!.campaignId)!;
-      const day = localDateOf(breaks.get(booking.breakId)!.startsAt);
-      expect(day >= campaign.flightStart && day <= campaign.flightEnd).toBe(true);
-    }
-  });
-
-  it("keeps every booking inside the line item's targeting", () => {
+  it("passes the domain booking rules for every booking", () => {
+    // Every spot was booked before its break aired, so check it as of then.
+    const bookedAt = new Date(
+      Math.min(...data.adBreaks.map((b) => b.startsAt.getTime())) - 1,
+    );
     const targetChannels = new Map<number, number[]>();
     for (const row of data.lineItemChannels) {
       targetChannels.set(row.lineItemId, [
@@ -72,26 +61,37 @@ describe("generateSeed", () => {
         row.channelId,
       ]);
     }
+    const inBreak = new Map<number, typeof data.bookings>();
     for (const booking of data.bookings) {
-      const item = lineItems.get(booking.lineItemId)!;
+      inBreak.set(booking.breakId, [...(inBreak.get(booking.breakId) ?? []), booking]);
+    }
+
+    for (const booking of data.bookings) {
       const adBreak = breaks.get(booking.breakId)!;
       const programme = programmes.get(adBreak.programmeId)!;
-      const channels = targetChannels.get(item.id) ?? [];
-      if (item.targetGenres.length > 0) {
-        expect(item.targetGenres).toContain(programme.genre);
-      }
-      if (item.targetDayparts.length > 0) {
-        expect(item.targetDayparts).toContain(daypartOf(adBreak.startsAt));
-      }
-      if (channels.length > 0) expect(channels).toContain(programme.channelId);
-    }
-  });
-
-  it("has a delivery for exactly the bookings whose break has aired", () => {
-    const delivered = new Set(data.deliveries.map((delivery) => delivery.bookingId));
-    for (const booking of data.bookings) {
-      const aired = breaks.get(booking.breakId)!.startsAt < REFERENCE_NOW;
-      expect(delivered.has(booking.id)).toBe(aired);
+      const item = lineItems.get(booking.lineItemId)!;
+      const campaign = campaigns.get(item.campaignId)!;
+      const violations = checkBooking(
+        { seconds: booking.seconds, existing: { id: booking.id, delivered: false } },
+        {
+          id: adBreak.id,
+          channelId: programme.channelId,
+          genre: programme.genre,
+          startsAt: adBreak.startsAt,
+          capacitySeconds: adBreak.capacitySeconds,
+          bookings: inBreak.get(adBreak.id)!,
+        },
+        {
+          id: item.id,
+          targetGenres: item.targetGenres,
+          targetDayparts: item.targetDayparts,
+          targetChannelIds: targetChannels.get(item.id) ?? [],
+          flightStart: campaign.flightStart,
+          flightEnd: campaign.flightEnd,
+        },
+        bookedAt,
+      );
+      expect(violations, `booking ${booking.id}`).toEqual([]);
     }
   });
 });
